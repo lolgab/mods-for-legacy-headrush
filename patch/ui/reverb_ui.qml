@@ -5,6 +5,7 @@ Column {
 	width: 720
 	spacing: 14
 	property var blockPage
+	property bool mini: false // MX5 / Gigboard: the stock parameter list goes under this page (pedal_ui.qml)
 	property string pedal: blockPage && blockPage.moduleTypeProp ? blockPage.moduleTypeProp.translator.string : ""
 	property var hicut: pedal !== "" ? Evil.getProperty("/Engine/Patch/" + pedal + "/Hi-Cut") : null
 	property var gain: pedal !== "" ? Evil.getProperty("/Engine/Patch/" + pedal + "/Gain") : null
@@ -51,6 +52,7 @@ Column {
 
 	// the engine knobs are a Glorious Drive clone's (the stock tiles say DRIVE / LEVEL / TONE): their real meaning here
 	Row {
+		visible: !root.mini
 		spacing: 12
 		Repeater {
 			model: [["DECAY", root.decayText], ["MIX", root.mixText], ["DAMPING", root.dampText]]

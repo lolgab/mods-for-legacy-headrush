@@ -2,10 +2,23 @@
 
 The detail page of an additive pedal (NAM, NAM TWO, Reverb) shows extra, correct information: the model **number and
 name** for NAM, and an **algorithm selector** for the Reverb. The patcher refuses on any mismatch. Everything here was
-verified on the Pedalboard. On the MX5 and Gigboard (experimental, untested) the detail page and the Rig page block
-are installed the same way (`pedal_ui.qml` scales the page from 720 px to the MX5's 570 px / the Gigboard's 912 px
-editor area, and the fallback picture is matched in each model's own spelling); the encoder tiles are not, those
-models have no `EncoderParamInfo.qml` / `EncoderField.qml` source.
+verified on the Pedalboard. On the MX5 and Gigboard (experimental, untested on hardware, checked offline with the
+harness below) the detail page and the Rig page block are installed the same way (`pedal_ui.qml` scales the page from
+720 px to the MX5's 570 px / the Gigboard's 912 px editor area, and the fallback picture is matched in each model's own
+spelling); the encoder tiles are not, those models have no `EncoderParamInfo.qml` / `EncoderField.qml` source.
+
+Two things differ there (GitHub issue #26):
+
+* **The editor slot is not empty.** The additive pedals share Glorious Drive's editor slot (`MorningGlory`). The
+  Pedalboard has no editor in that slot, but the MX5 and Gigboard do (Glorious Drive's own), so the redirect also
+  checks the pedal type (`NAM*` / `Reverb*`); otherwise Glorious Drive would get our page and lose its parameters.
+* **Parameters are edited on the page.** With no knob tiles, every stock editor there holds the stock
+  `ParameterEdit` list, which registers with `BlockDetails.qml` (`parametersAreLoaded`) so that the push knob walks
+  the parameters, then the colour picker and Cancel. `pedal_ui.qml` loads that list (`qrc:/Groups/ParameterEdit.qml`)
+  under our page when `!Evil.isMG01()`, cut to the parameters the page doesn't replace (NAM: 4, Reverb: 3), and
+  registers it with a walk that ends at the last of them (the list alone would still stop on the hidden slots). The
+  tiles get the real names (MODEL / INPUT / OUTPUT / CALIB, DECAY / MIX / DAMPING), and the page drops its read-only
+  value boxes.
 
 ## Why the old "patch the embedded QML" attempt failed
 
@@ -48,7 +61,7 @@ screens the stock text can still lag.
 | `Pages/BlockDetails.qml` | the editor Loader (above), and the fallback picture (`Other.png`) becomes a Loader of `pedal_art.qml` |
 | `Groups/EncoderParamInfo.qml` | the tiles' captions use the real names (a plain, uncompressed entry: `nam_qml_override_encoder_tile` edits the stock source in place at install time, adding helpers and the renaming, then squeezes out blanks so the result fits the stock 2426 bytes; the repo carries only the edits, not the stock file) and, for NAM pedals, a Loader of `nam_fix.qml` |
 | `Pages/EncoderField.qml` | the tile count drops by the switches the pages replace (NAM: Hi-Cut, Reverb: Gain and Hi-Cut) |
-| `Groups/SignalChainModuleStomps/ActiveStomp.qml` | the Reverb's stock stomp picture is recoloured blue (`Colorize` hue) and a Loader of `rig_block.qml` goes in right after the stock LED picture |
+| `Groups/SignalChainModuleStomps/ActiveStomp.qml` | a Loader of `rig_block.qml` goes in right after the stock LED picture (the stomp picture keeps the colour picked for the pedal) |
 
 * `pedal_art.qml`: the pedal drawn on the detail page (288 x 457): body, LED, footswitch, three knobs that turn with the live
   values, "NAM" and the loaded model, or "REVERB" and the algorithm. Everything else keeps the stock fallback picture.
@@ -83,3 +96,22 @@ when it opens and 400 ms after a click.
 already saves with the preset: **Hi-Cut** (engine byte `0x57f`, On by default) and **Gain** (`0x57c`, Low by default):
 Hi-Cut On: Gain Low = Plate, High = Hall; Hi-Cut Off: Gain Low = Room, High = Spring (`default_reverb_algo()` in
 `patch/nam_hook.cpp`).
+
+## Testing the pages without a device
+
+`tools/qml_harness/run.py` opens the patched `BlockDetails.qml` of a patched `Evil` on the desktop (Qt 5, Homebrew
+`qt@5` on macOS) for a NAM, a Reverb and a Glorious Drive block, with Evil's C++ side mocked
+(`tools/qml_harness/mocks/`, `MockEvil.qml`, `CppPage.qml`):
+
+```sh
+build/gui-core-cli <stock Update.img> out.img --model mx5 --nam-pedals --reverb-pedal --keep-work-dir
+debugfs -R "dump /usr/Evil/Evil Evil.patched" <work dir>/verify_rootfs.bin   # e2fsprogs
+tools/qml_harness/run.py Evil.patched --model mx5 --work /tmp/harness-mx5
+```
+
+It extracts the binary's Qt resources with their real paths (`tools/qrc_extract.py`), points the device paths of our
+pages at `patch/ui/` (or `--ui <dir>`), and for each block walks the page with the push knob the way the C++ page
+does: it checks which editor loaded, the tiles' names, that the knob reaches every parameter and then the colour
+picker and Cancel (and lands back on the last parameter from the colour picker), and that pressing a parameter hands
+it to the encoder. It also saves a screenshot per block. On the Pedalboard (knob tiles, no parameter list) it only
+checks the editor and our pages' warnings. The work directory holds firmware files: never commit it.

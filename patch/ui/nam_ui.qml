@@ -10,6 +10,7 @@ Column {
 	id: root
 	width: 720
 	property var blockPage
+	property bool mini: false // MX5 / Gigboard: the stock parameter list goes under this page (pedal_ui.qml)
 
 	property string pedal: blockPage && blockPage.moduleTypeProp ? blockPage.moduleTypeProp.translator.string : ""
 	property var drive: pedal !== "" ? Evil.getProperty("/Engine/Patch/" + pedal + "/Drive") : null
@@ -66,6 +67,7 @@ Column {
 
 	Item { width: 720; height: 2 }
 	Row {
+		visible: !root.mini
 		spacing: 12
 		Repeater {
 			model: [["INPUT", root.inputText], ["OUTPUT", root.outputText], ["CALIBRATION", root.calibText]]

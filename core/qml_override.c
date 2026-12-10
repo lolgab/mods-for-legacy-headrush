@@ -214,7 +214,11 @@ bool nam_qml_override_blockdetails(uint8_t* data, size_t data_len, const char* p
     return false;
   }
   char repl[512];
-  snprintf(repl, sizeof(repl), "visible ? curModuleUIFile.translator.string.indexOf(\"MorningGlory\") >= 0 ? \"%s\" : curModuleUIFile",
+  /* the additive pedals share Glorious Drive's editor slot (MorningGlory); on the MX5 and Gigboard that slot has a real
+   * editor, Glorious Drive's own, so the pedal type decides too */
+  snprintf(repl, sizeof(repl),
+           "visible ? curModuleUIFile.translator.string.indexOf(\"MorningGlory\") >= 0 && moduleTypeProp && "
+           "/^(NAM|Reverb)/.test(moduleTypeProp.translator.string) ? \"%s\" : curModuleUIFile",
            page_url);
   if (!patch_zlib_entry(data, data_len, k_old, repl, k_key, "BlockDetails.qml", err, err_size))
     return false;
@@ -248,9 +252,6 @@ bool nam_qml_override_blockdetails(uint8_t* data, size_t data_len, const char* p
 bool nam_qml_override_stomp(uint8_t* data, size_t data_len, char* err, size_t err_size)
 {
   static const char key[] = "/Groups/SignalChainModuleStomps/ActiveStomp.qml";
-  /* the Reverb's stock stomp picture is recoloured blue */
-  static const char hue_old[] = "hue: hslColor[0] ";
-  static const char hue_new[] = "hue: signalChainModule.moduleName.indexOf(\"Reverb\") == 0 ? 0.58 : hslColor[0] ";
   /* the overlay (knobs, model / algorithm caption) goes right after the stock LED picture, whose `source:` ends with
    * the bypassed LED's file name */
   static const char led_old[] = "Bypassed_3_StompSwitchLED.png\"";
@@ -258,8 +259,7 @@ bool nam_qml_override_stomp(uint8_t* data, size_t data_len, char* err, size_t er
       "Bypassed_3_StompSwitchLED.png\"\n\t\t}\n\t\tLoader {\n\t\t\tanchors.fill: parent\n\t\t\tsource: "
       "signalChainModule.moduleName.indexOf(\"NAM\") == 0 || signalChainModule.moduleName.indexOf(\"Reverb\") == 0 ? "
       "\"file:///usr/Evil/Resources/rig_block.qml\" : \"\"\n\t\t\tonLoaded: item.m = signalChainModule";
-  return patch_zlib_entry(data, data_len, hue_old, hue_new, key, "ActiveStomp.qml (hue)", err, err_size)
-         && patch_zlib_entry(data, data_len, led_old, led_new, key, "ActiveStomp.qml (overlay)", err, err_size);
+  return patch_zlib_entry(data, data_len, led_old, led_new, key, "ActiveStomp.qml (overlay)", err, err_size);
 }
 
 bool nam_qml_override_encoder_field(uint8_t* data, size_t data_len, char* err, size_t err_size)

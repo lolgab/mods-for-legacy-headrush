@@ -199,8 +199,10 @@ run them on a real MX5 or Gigboard yet**. The device may not boot: know the
 recovery steps in [docs/RECOVERY.md](docs/RECOVERY.md) first (the Gigboard has
 no footswitch recovery mode). Differences from the Pedalboard:
 
-- The knob captions under the screen stay **DRIVE / LEVEL / TONE** (they work
-  as MODEL / INPUT / OUTPUT): those two models have no editable tile source.
+- The parameters are edited in the list on the pedal's detail page, with the
+  push knob or by touch, as on any stock pedal there: MODEL / INPUT / OUTPUT /
+  CALIB for NAM, DECAY / MIX / DAMPING for Reverb. Elsewhere (assignments,
+  for example) they keep the engine's names DRIVE / LEVEL / TONE / GAIN.
 - The detail page (model name, Auto / Lite / Full) is scaled to the smaller
   (MX5) or larger (Gigboard) screen.
 - A third "NAM" can't be added while NAM and NAM 2 are in use (add NAM TWO).
@@ -212,8 +214,9 @@ sound, detail page) in an issue.
 
 Tick **Also add the Reverb pedals** in the installer (or pass
 `--reverb-pedal` to the CLI; needs the NAM pedals; on the MX5 and Gigboard see
-the experimental note above) to add **Reverb** and
-**Reverb 2** at the end of the Reverb list. They run Plate, Hall, Room and
+the experimental note above) to add a **Reverb** pedal at the end of the Reverb
+list; like the stock pedals it can be added twice (the second one is
+"Reverb 2"). It runs Plate, Hall, Room and
 Spring algorithms, picked on the pedal's detail page. Confirmed on a
 Pedalboard. They can't be combined with the Anxiety OD option on the
 Pedalboard (the two don't fit together in the firmware's spare space). See

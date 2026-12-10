@@ -2,7 +2,7 @@ import QtQuick 2.2
 
 // Overlay on the signal-chain block (Rig page) of the additive pedals, drawn on top of the stock stomp-box picture
 // (ActiveStomp.qml loads it for NAM and Reverb pedals; the picture, the name, the LED and the footswitch stay the stock
-// ones, the Reverb's picture is recoloured blue there): three small knobs that turn with the live values, and under the
+// ones, coloured with the pedal's own colour): three small knobs that turn with the live values, and under the
 // pedal name the model (NAM) or the algorithm (Reverb).
 Item {
 	id: root
