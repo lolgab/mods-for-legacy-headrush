@@ -287,3 +287,9 @@ folder as the `.exe` when run.
 that loads `SDL3.dll` at runtime. The job copies `SDL3.dll` (and its own
 imports) explicitly and fails if the shim is bundled without it (v0.3.1
 shipped without it: "Failed loading SDL3 library", then 0xc0000142).
+
+The `smoke-windows` job then launches the zip under Wine on Linux
+(`scripts/smoke_windows_wine.sh`) and fails unless the GUI window comes
+up; the release job waits for it. Run the same script locally in any
+amd64 Linux box or container with `wine wine64 xvfb xdotool x11-apps
+imagemagick unzip` installed.

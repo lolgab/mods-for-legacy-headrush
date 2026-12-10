@@ -334,9 +334,42 @@ jobs:
           name: nam-mod-gui-windows
           path: build/nam-mod-gui-windows.zip
 
+  # Launch the packaged Windows zip under Wine and require the GUI window.
+  # Building fine says nothing about whether the zip has every DLL: v0.3.1
+  # built green and died on launch (SDL3.dll missing, loaded at runtime so
+  # ldd never saw it). Wine on a Linux runner starts from a clean prefix,
+  # so no stray MSYS2/Git DLL on PATH can hide a missing one.
+  smoke-windows:
+    needs: build-windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Wine and Xvfb
+        run: |
+          sudo apt-get update
+          sudo DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            wine wine64 xvfb xdotool x11-apps imagemagick unzip
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: nam-mod-gui-windows
+          path: dist
+
+      - name: Launch under Wine
+        run: scripts/smoke_windows_wine.sh dist/nam-mod-gui-windows.zip wine-smoke.png
+
+      # Not named nam-mod-gui-* so the release job's pattern skips it.
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: wine-smoke-screenshot
+          path: wine-smoke.png
+          if-no-files-found: ignore
+
   release:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-linux, build-macos, build-windows]
+    needs: [build-linux, build-macos, build-windows, smoke-windows]
     runs-on: ubuntu-latest
     permissions:
       contents: write
