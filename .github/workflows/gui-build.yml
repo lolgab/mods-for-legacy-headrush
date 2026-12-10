@@ -242,16 +242,32 @@ jobs:
       # would) and copy whatever it names from /mingw64/bin next to it,
       # instead of hardcoding a DLL list that'd silently go stale the next
       # time a dependency changes.
+      #
+      # ldd only sees the import table, not LoadLibrary() at runtime. MSYS2
+      # now ships sdl2-compat as mingw-w64-x86_64-SDL2: its SDL2.dll is a
+      # shim that LoadLibrary()s SDL3.dll, so ldd never lists SDL3.dll.
+      # v0.3.1 shipped without it and died on launch with "Failed loading
+      # SDL3 library" then 0xc0000142. Bundle SDL3.dll (and whatever it
+      # imports) explicitly, and refuse to package a shim without it.
       - name: Bundle runtime DLLs
         run: |
           set -euo pipefail
           mkdir -p build/dist
           cp build/nam-mod-gui.exe build/dist/nam-mod-gui-windows.exe
-          ldd build/nam-mod-gui.exe \
+          LDD_TARGETS=(build/nam-mod-gui.exe)
+          if [ -f /mingw64/bin/SDL3.dll ]; then
+            cp /mingw64/bin/SDL3.dll build/dist/
+            LDD_TARGETS+=(/mingw64/bin/SDL3.dll)
+          fi
+          for t in "${LDD_TARGETS[@]}"; do ldd "$t"; done \
             | grep -i '/mingw64/' \
             | awk '{print $3}' \
             | sort -u \
             | xargs -I{} cp {} build/dist/
+          if grep -aq 'sdl2-compat' build/dist/SDL2.dll && [ ! -f build/dist/SDL3.dll ]; then
+            echo "SDL2.dll is the sdl2-compat shim but SDL3.dll was not bundled" >&2
+            exit 1
+          fi
           ls -la build/dist
 
       # MSYS2's mingw-w64 curl links OpenSSL (see the DLL list above --

@@ -281,3 +281,9 @@ The CI job now runs `ldd` on the built `.exe`, copies whatever it resolves
 under `/mingw64/` next to it, and ships a `nam-mod-gui-windows.zip`
 (exe + DLLs) instead of a bare `.exe` -- the DLLs must stay in the same
 folder as the `.exe` when run.
+
+`ldd` misses DLLs loaded at runtime with `LoadLibrary()`. MSYS2's
+`mingw-w64-x86_64-SDL2` is now sdl2-compat: its `SDL2.dll` is a shim
+that loads `SDL3.dll` at runtime. The job copies `SDL3.dll` (and its own
+imports) explicitly and fails if the shim is bundled without it (v0.3.1
+shipped without it: "Failed loading SDL3 library", then 0xc0000142).
