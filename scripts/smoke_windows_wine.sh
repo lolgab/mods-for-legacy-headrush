@@ -17,10 +17,14 @@ WORK=$(mktemp -d)
 export WINEPREFIX="$WORK/prefix" WINEDEBUG=-all DISPLAY=:99
 Xvfb :99 -screen 0 1280x800x24 >/dev/null 2>&1 &
 XVFB_PID=$!
+# Must never fail: under set -e a failing command here replaces the
+# script's exit status. wineserver -k is async; -w waits until every Wine
+# process is gone, or rm races them still writing into the prefix.
 cleanup() {
   wineserver -k 2>/dev/null || true
+  timeout 30 wineserver -w 2>/dev/null || true
   kill "$XVFB_PID" 2>/dev/null || true
-  rm -rf "$WORK"
+  rm -rf "$WORK" 2>/dev/null || true
 }
 trap cleanup EXIT
 sleep 2
