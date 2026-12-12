@@ -22,8 +22,4 @@ extern const unsigned long g_mod_mx5_screen_server_len;
 extern const unsigned char g_mod_mx5_screen_service[];
 extern const unsigned long g_mod_mx5_screen_service_len;
 
-/* tuner-tempo */
-extern const unsigned char g_mod_tuner_mx5_qml[];
-extern const unsigned long g_mod_tuner_mx5_qml_len;
-
 #endif

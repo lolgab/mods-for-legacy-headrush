@@ -32,4 +32,8 @@ bool nam_qml_override_encoder_field(uint8_t* data, size_t data_len, char* err, s
  * with the live values, the model / algorithm under the name) is loaded for the additive pedals. Same refusal rules. */
 bool nam_qml_override_stomp(uint8_t* data, size_t data_len, char* err, size_t err_size);
 
+/* The tuner page's read-only tempo box gets a touch area: tapping its left / right half steps the tempo by -1 / +1 BPM.
+ * Same refusal rules as above; refuses on a tuner page without the tempo box (the Pedalboard's). */
+bool nam_qml_override_tuner_tempo(uint8_t* data, size_t data_len, char* err, size_t err_size);
+
 #endif

@@ -2,6 +2,7 @@
 #include "device_mods.h"
 
 #include "mod_payloads_embedded.h"
+#include "qml_override.h"
 
 #include <stdarg.h>
 #include <stdio.h>
@@ -253,76 +254,11 @@ bool nam_mod_apply_remote_screen(Ext4Image* img, const char* model_name, NamProg
 
 /* ---- tuner-tempo ------------------------------------------------------ */
 
-typedef struct
-{
-  const char* model;
-  /* Tuner.qml's plain-text source in Evil's Qt resource data: file offset
-   * and exact length (the replacement must be the same length so no Qt
-   * resource-table offsets move). */
-  uint32_t src_off;
-  uint32_t src_len;
-  const char* src_prefix;
-  /* Tuner.qml's compiled QV4 unit, found by its UTF-16 literals
-   * ("focusTunerRef", "tunerRefFocused"). Its 'qv4cdata' magic gets one
-   * byte flipped so Qt rejects it and falls back to the source. */
-  uint32_t unit_off;
-  const unsigned char* payload;
-  const unsigned long* payload_len;
-} TunerTempoTarget;
-
-static const TunerTempoTarget TUNER_TEMPO_TARGETS[] = {
-  /* MX5 2.7 final (compatible "inmusic,hg04"). Confirmed on hardware. */
-  {"mx5", 0x187AFC7, 3569, "import \"../PageController\"", 0x2B08C70, g_mod_tuner_mx5_qml, &g_mod_tuner_mx5_qml_len},
-};
-
 bool nam_mod_apply_tuner_tempo(uint8_t* evil_data, size_t evil_len, const char* model_name, NamProgressFn progress,
                                void* user_data, char* err, size_t err_size)
 {
-  const TunerTempoTarget* t = NULL;
-  for (size_t i = 0; i < sizeof(TUNER_TEMPO_TARGETS) / sizeof(TUNER_TEMPO_TARGETS[0]); ++i)
-    if (strcmp(TUNER_TEMPO_TARGETS[i].model, model_name) == 0)
-      t = &TUNER_TEMPO_TARGETS[i];
-  if (!t)
-  {
-    set_err(err, err_size, "REFUSING: tuner-tempo has no verified offsets for %s", model_name);
+  if (!nam_qml_override_tuner_tempo(evil_data, evil_len, err, err_size))
     return false;
-  }
-
-  if (!check_unix_text("Tuner.qml", t->payload, (size_t)*t->payload_len, err, err_size))
-    return false;
-  if ((size_t)*t->payload_len != t->src_len)
-  {
-    set_err(err, err_size, "embedded Tuner.qml for %s is %lu bytes, must be exactly %u (same-length edit)", t->model,
-            *t->payload_len, t->src_len);
-    return false;
-  }
-  /* +1: the source blob is NUL-terminated, checked below. */
-  if ((size_t)t->src_off + t->src_len + 1 > evil_len || (size_t)t->unit_off + 8 > evil_len)
-  {
-    set_err(err, err_size, "REFUSING: tuner-tempo offsets are past the end of Evil -- wrong firmware build");
-    return false;
-  }
-
-  size_t prefix_len = strlen(t->src_prefix);
-  if (memcmp(evil_data + t->src_off, t->src_prefix, prefix_len) != 0 || evil_data[t->src_off + t->src_len] != 0
-      || memchr(evil_data + t->src_off, 0, t->src_len) != NULL)
-  {
-    set_err(err, err_size,
-            "REFUSING: Tuner.qml source not found at 0x%x (expected %u bytes starting with %s) -- wrong firmware "
-            "build or already patched",
-            t->src_off, t->src_len, t->src_prefix);
-    return false;
-  }
-  if (memcmp(evil_data + t->unit_off, "qv4cdata", 8) != 0)
-  {
-    set_err(err, err_size, "REFUSING: no compiled QML unit at 0x%x -- wrong firmware build or already patched",
-            t->unit_off);
-    return false;
-  }
-
-  memcpy(evil_data + t->src_off, t->payload, t->src_len);
-  report(progress, user_data, "OK  replaced Tuner.qml source @0x%x (%u bytes, same length)", t->src_off, t->src_len);
-  evil_data[t->unit_off] = 'X';
-  report(progress, user_data, "OK  invalidated Tuner compiled unit @0x%x (qv4cdata -> Xv4cdata)", t->unit_off);
+  report(progress, user_data, "OK  tuner page: tempo box steps BPM on touch (%s)", model_name);
   return true;
 }

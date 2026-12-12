@@ -1,99 +1,49 @@
-# Tuner tempo edit (QML source-fallback)
+# Tuner tempo edit
 
-Makes the tuner screen's tempo box adjustable by touch, independent of the NAM
-mod. Install it by ticking **Tuner tempo edit** in the installer (or
+Makes the tuner screen's tempo box adjustable by touch: tap its left half to
+step the tempo down 1 BPM, its right half to step it up 1 BPM. On the stock
+firmware the box is read-only (only tap tempo changes it). Independent of the
+NAM mod. Install it by ticking **Tuner tempo edit** in the installer (or
 `--mods tuner-tempo` on `gui-core-cli`).
 
-Tested against **MX5 firmware 2.7** (`compatible = "inmusic,hg04"`); the
-installer refuses to apply it anywhere else, since every offset is specific to
-one build of `Evil`. The apply step is `nam_mod_apply_tuner_tempo()` in
-`core/device_mods.c`; per-model offsets live in its `TUNER_TEMPO_TARGETS`
-table.
+| Model | Status |
+|---|---|
+| MX5 | an earlier version (the stock box wrapped in the same kind of touch area) was confirmed on MX5 2.7 hardware; this install-time version hasn't been flashed yet |
+| Gigboard | **experimental**: its tuner page has the same tempo box, and the edit applies the same way, but it hasn't been run on a Gigboard |
+| Pedalboard | not offered: its tuner page has no tempo box |
 
-## The technique: why editing QML "does nothing", and how to fix that
+## How it works
 
-`Evil` is a Qt 5.15.2 application whose entire UI is QML. It's built with
-**qtquickcompiler**, so every `.qml` file is compiled ahead-of-time into QV4
-bytecode (a `qv4cdata` unit) and embedded in the binary — *and the original
-`.qml` source text is still embedded too*, as a normal Qt resource.
+Like the NAM pedal pages (see [docs/QML_PAGES.md](../../docs/QML_PAGES.md)),
+the installer edits the stock tuner page **on the user's own firmware, at
+install time**. Nothing from the stock firmware is stored in this repository.
+The code is `nam_qml_override_tuner_tempo()` in `core/qml_override.c`:
 
-At runtime Qt uses the **compiled unit** and never parses the source. That's why
-patching the readable QML in `Evil` has no visible effect (a known dead end —
-see `docs/TECHNICAL.md`'s note about the knob-label patch).
+1. It finds the tuner page's QML source by a few short strings that only that
+   page has, and refuses unless it finds exactly one match.
+2. It adds a touch area of our own as the first child of the tempo box:
 
-But Qt *validates* a compiled unit before using it, and when the unit is
-rejected it falls back to **compiling the source at runtime**. That gives a clean
-lever:
+   ```qml
+   MouseArea { anchors.fill: parent; onClicked: parent.prop.translator.unnormalized += mouseX < width / 2 ? -1 : 1 }
+   ```
 
-1. Overwrite the page's `.qml` **source** with your edited version.
-2. Corrupt one byte of that page's **compiled unit** magic (`qv4cdata` →
-   `Xv4cdata`).
+   `parent.prop` is the tempo property the box already shows, so the box
+   updates itself. The touch area writes `.unnormalized` (in BPM) rather than
+   calling `incValue()`, whose step is a fraction of the whole range:
+   `incValue(1, ...)` jumps straight to the end of the range.
+3. To make room in the page's fixed-size slot, the edited source loses its
+   indentation (nothing else), then is padded back to the slot's size.
+4. It breaks the lookup key of the page's precompiled copy, so Qt compiles
+   the edited source instead (the same mechanism as the NAM pages).
 
-Qt then re-parses your edited source for that page only; every other page keeps
-using its compiled unit. **Confirmed on real MX5 hardware.**
+## Not done: the parameter wheel
 
-This was verified first on a host reproduction (Qt 5.15.3, same compiled-unit
-format `0x29` as the device's 5.15.2): with the unit intact the compiled copy
-wins and source edits are ignored; with the unit's magic corrupted, the edited
-source is used. Then confirmed on the device itself.
-
-### Keep edits the same byte length
-
-The `.qml` source is a length-prefixed Qt resource entry. Changing its length
-would require fixing that prefix *and* every subsequent entry's offset in
-`qt_resource_struct`. So these mods rewrite the whole file to the **exact
-original byte count** — spare room is reclaimed by collapsing indentation and
-dropping a comment, then padding with spaces. The installer enforces
-this and refuses to apply the mod if the payload length is wrong.
-
-### Finding the offsets for another page or firmware
-
-* **Source text**: the `.qml` files are stored as plain, concatenated text in
-  `.rodata`. Search `Evil` for a distinctive literal from the page (e.g.
-  `propertyPath`, a `headline:` string, an image path). The blob runs from its
-  `import` line to the next NUL.
-* **Compiled unit**: search the `qv4cdata` region for the page's distinctive
-  string literals **encoded UTF-16-LE** (compiled units store strings as UTF-16
-  and, notably, do *not* record their source filename). The unit is the last
-  `qv4cdata` magic before those literals; its size is the `uint32` at
-  `magic + 0x24`.
-
-## The tuner tempo edit
-
-Tap the left/right half of the tempo box to step BPM −1/+1 (stock is read-only;
-only tap-tempo could change it).
-
-The stock tuner page renders tempo read-only:
-
-```qml
-TunerBPMInfo { x: 469; y: 263; ...; headline: "Tempo"
-               prop: Evil.getProperty("/Engine/TempoCtrl/Tempo") }
-```
-
-`Tuner_mx5.qml` wraps that same display in a `MouseArea` and writes the
-engine property directly:
-
-```qml
-MouseArea { x:469; y:263; width:316; height:60;
-  property var t: Evil.getP("/Engine/TempoCtrl/Tempo");
-  onClicked: t.translator.unnormalized += mouseX < width/2 ? -1 : 1;
-  TunerBPMInfo { anchors.fill: parent; ...; prop: parent.t } }
-```
-
-Note it uses `.unnormalized +=` (read-modify-write) rather than the engine's
-`incValue()`. An earlier attempt with `incValue(±1, 240, 40, …)` jumped straight
-to the range extremes (30 / 240) instead of stepping, because its first argument
-is a normalized full-scale step, not a BPM delta.
-
-**Not done: the parameter wheel.** Making the wheel adjust tempo the way Flex
-Prime does needs a C++ change — the tuner page hardwires the wheel to the
-Reference parameter (`focusTunerRef` / `tunerRefFocused` on
-`Gui::Pages::TunerPage`), and the generic encoder-focus mechanism
-(`/Engine/RedirCtrl/EncoderFocus` + `setEncoderFocus`) is not exposed on that
-page. Touch was the reachable path from QML alone.
+Making the wheel adjust tempo would need a change on the C++ side: the tuner
+page ties the wheel to the Reference parameter, and the page doesn't expose
+the generic encoder-focus mechanism. Touch is what QML alone can reach.
 
 ## Recovery
 
-Flashing custom firmware can brick the device. If a flash goes wrong, hold the
-**first two footswitches** while powering on to force firmware-update mode, then
-reflash a stock `Update.img`. Keep an unmodified copy. Use at your own risk.
+Flashing custom firmware can brick the device. Know the recovery steps in
+[docs/RECOVERY.md](../../docs/RECOVERY.md) before flashing. Keep an
+unmodified copy of the stock updater. Use at your own risk.

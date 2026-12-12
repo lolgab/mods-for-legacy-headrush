@@ -26,9 +26,9 @@ bool nam_mod_apply_usb_console(Ext4Image* img, const char* model_name, NamProgre
 bool nam_mod_apply_remote_screen(Ext4Image* img, const char* model_name, NamProgressFn progress, void* user_data,
                                  char* err, size_t err_size);
 
-/* Patches the Evil binary in place (same length): replaces Tuner.qml's
- * source text and invalidates its compiled QML unit so Qt uses the edited
- * source. See mods/tuner_tempo/. */
+/* Patches the Evil binary in place: edits the stock Tuner.qml at install
+ * time (core/qml_override.c) so tapping the tempo box steps BPM. See
+ * mods/tuner_tempo/. */
 bool nam_mod_apply_tuner_tempo(uint8_t* evil_data, size_t evil_len, const char* model_name, NamProgressFn progress,
                                void* user_data, char* err, size_t err_size);
 

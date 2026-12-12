@@ -8,11 +8,12 @@ are optional too.
 |---|---|---|---|
 | [USB serial console](usb_console/README.md): root shell + spare serial channel over USB | `usb-console` | MX5 | — |
 | [Remote screen](remote_screen/README.md): view and operate the screen from a computer | `remote-screen` | MX5 | `usb-console` |
-| [Tuner tempo edit](tuner_tempo/README.md): tap the tuner's tempo box to change BPM | `tuner-tempo` | MX5 | — |
+| [Tuner tempo edit](tuner_tempo/README.md): tap the tuner's tempo box to change BPM | `tuner-tempo` | MX5 (Gigboard: experimental) | — |
 
 All three were developed and confirmed on a real MX5 running firmware 2.7.
-The installer refuses to apply them to any other model; the sections below
-cover what porting each one would take.
+The installer refuses to apply the console and the remote screen to any other
+model; the sections below cover what porting them would take. The tuner tempo
+edit is also offered on the Gigboard, as experimental.
 
 The other entries in the installer's list are the NAM options (`nam-pedals`,
 `anxiety-hijack`, `anxiety-v2`) and the Pedalboard's footswitch page-turner
@@ -118,24 +119,15 @@ the Pedalboard.
   Qt to render through the fbdev-backed `eglfs_mali` backend; confirm that
   `/dev/fb0` holds the live screen.
 
-### Tuner tempo edit — needs new per-model payloads
+### Tuner tempo edit — Gigboard experimental, Pedalboard not possible as is
 
-This mod overwrites Tuner.qml's embedded source with an edited copy of exactly
-the same length, so each model needs its own hand-made payload plus verified
-offsets in `TUNER_TEMPO_TARGETS` (`core/device_mods.c`).
+The edit is made on the stock page at install time, found by its content
+rather than by position (see [tuner_tempo/README.md](tuner_tempo/README.md)),
+so the same code serves every model whose tuner page has the tempo box.
 
-- **Gigboard:** the tuner has the same read-only tempo box, but in a different
-  layout (`TunerBPMInfo { x: 790; y: 472; ... }` — a bigger screen), and the
-  source region is 3442 bytes at file offset `0x185db1b` in 2.7's `Evil`. The
-  compiled unit is probably the `qv4cdata` at `0x2abc9e0`, found the same way
-  as the MX5's (the last unit magic before the UTF-16 literal
-  `focusTunerRef`). Write a same-length `Tuner_gigboard.qml` with the
-  `MouseArea` wrapper scaled to that layout, and add a table entry.
-- **Pedalboard:** the tuner page has **no tempo display at all**, so there is
-  nothing to wrap. Porting means designing a new element to fit into the
-  existing source's byte budget (compiled-unit candidate: `0x2bf3d40`).
-
-The technique (QML source fallback) is in `tuner_tempo/README.md`. It was proven
-on the MX5. All three models' compiled QML units carry the same header (unit
-format `0x29`, built with Qt `0x050f02` = 5.15.2), so the trick should carry
-over.
+- **Gigboard:** the tuner page has the same read-only tempo box, laid out for
+  the bigger screen. The edit applies there unchanged, so it is offered as
+  experimental until someone runs it on a Gigboard.
+- **Pedalboard:** the tuner page has **no tempo box at all**, so there is
+  nothing to make tappable. Porting means designing a new element; the
+  installer refuses the mod there.

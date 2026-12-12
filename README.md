@@ -249,10 +249,11 @@ own README has the details.
 | Footswitch page-turner | see "Footswitch page-turner" above | Pedalboard |
 | [USB serial console](mods/usb_console/README.md) | root shell over USB, plus a spare serial channel — **anyone with USB access gets root** | MX5 |
 | [Remote screen](mods/remote_screen/README.md) | see and operate the device's screen from a computer (browser viewer, no install) | MX5 |
-| [Tuner tempo edit](mods/tuner_tempo/README.md) | tap the tuner screen's tempo box to step BPM down/up | MX5 |
+| [Tuner tempo edit](mods/tuner_tempo/README.md) | tap the tuner screen's tempo box to step BPM down/up | MX5 (Gigboard: experimental) |
 
-The MX5-only mods were built and tested on an MX5; the installer won't apply
-them to other models. See [mods/README.md](mods/README.md) for what porting
+The MX5 mods were built and tested on an MX5; the installer won't apply the
+console and remote screen to other models, and offers the tuner tempo edit on
+the Gigboard as experimental. See [mods/README.md](mods/README.md) for what porting
 them would take.
 
 ## Supported models

@@ -12,8 +12,9 @@
  * Pedalboard and are also offered on the MX5 / Gigboard as EXPERIMENTAL
  * (never run there, see nam_mod_is_experimental). The page-turner was tested
  * on the Pedalboard; the MX5 mods (console, remote screen, tuner tempo) on
- * MX5 2.7 hardware only. mods/README.md covers what porting the MX5 mods to
- * the other models needs. */
+ * MX5 2.7 hardware only. The tuner tempo edit is also offered on the
+ * Gigboard as EXPERIMENTAL: its tuner page has the same tempo box. mods/README.md
+ * covers what porting the MX5 mods to the other models needs. */
 const NamModInfo NAM_MODS[NAM_MOD_COUNT] = {
   {
     .id = NAM_MOD_NAM_PEDALS,
@@ -82,7 +83,7 @@ const NamModInfo NAM_MODS[NAM_MOD_COUNT] = {
     .key = "tuner-tempo",
     .title = "Tuner tempo edit (tap tempo box to change BPM)",
     .description = "On the tuner screen, tap the left/right half of the tempo box to step BPM down/up.",
-    .models = {"mx5"},
+    .models = {"mx5", "gigboard"},
     .requires = NAM_MOD_COUNT,
   },
 };
@@ -127,6 +128,8 @@ bool nam_mod_supports_model(const NamModInfo* mod, const char* model_name)
 
 bool nam_mod_is_experimental(const NamModInfo* mod, const char* model_name)
 {
+  if (mod->id == NAM_MOD_TUNER_TEMPO) /* the MX5's edit, applied to the Gigboard's identical tempo box; not run there */
+    return strcmp(model_name, "mx5") != 0;
   if (mod->id != NAM_MOD_NAM_PEDALS && mod->id != NAM_MOD_REVERB_PEDAL)
     return false;
   const SpyTarget* spy = nam_spy_target(model_name);

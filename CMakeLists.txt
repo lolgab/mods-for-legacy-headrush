@@ -152,7 +152,6 @@ nam_embed_payload(${CMAKE_SOURCE_DIR}/mods/usb_console/usb-console.service g_mod
 nam_embed_payload(${CMAKE_SOURCE_DIR}/mods/usb_console/usb-console-shell.service g_mod_usb_console_shell_service)
 nam_embed_payload(${CMAKE_SOURCE_DIR}/blobs/mx5_screen_server g_mod_mx5_screen_server)
 nam_embed_payload(${CMAKE_SOURCE_DIR}/mods/remote_screen/mx5-screen.service g_mod_mx5_screen_service)
-nam_embed_payload(${CMAKE_SOURCE_DIR}/mods/tuner_tempo/Tuner_mx5.qml g_mod_tuner_mx5_qml)
 
 add_library(nam_gui_core STATIC
   core/model_targets.c
