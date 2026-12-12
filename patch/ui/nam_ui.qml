@@ -11,6 +11,10 @@ Column {
 	width: 720
 	property var blockPage
 	property bool mini: false // MX5 / Gigboard: the stock parameter list goes under this page (pedal_ui.qml)
+	// push encoder (pedal_ui.qml): the three quality buttons
+	property int navIndex: -1
+	readonly property int navCount: 3
+	function navPress(i) { chooseQuality(i) }
 
 	property string pedal: blockPage && blockPage.moduleTypeProp ? blockPage.moduleTypeProp.translator.string : ""
 	property var drive: pedal !== "" ? Evil.getProperty("/Engine/Patch/" + pedal + "/Drive") : null
@@ -87,7 +91,8 @@ Column {
 			Rectangle {
 				width: 232; height: 80; radius: 4
 				color: root.quality === index ? "#2f6b27" : "#2b2c2e"
-				border.width: 2; border.color: root.quality === index ? "#44F511" : "#555"
+				border.width: root.navIndex === index ? 5 : 2
+				border.color: root.navIndex === index || root.quality === index ? "#44F511" : "#555"
 				Text { x: 14; y: 8; color: "white"; font.pixelSize: 30; text: root.qualityNames[index] }
 				Text { x: 14; y: 46; width: 204; elide: Text.ElideRight; color: "#9fd99a"; font.pixelSize: 20; text: root.qualityNotes[index] }
 				MouseArea { anchors.fill: parent; onClicked: root.chooseQuality(index) }

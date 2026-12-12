@@ -9,13 +9,20 @@ import QtQuick 2.2
 // that the push encoder can walk the parameters and then the colour picker and Cancel. On those models it goes under
 // our page, limited to the parameters the page doesn't replace and showing their real names, and the page drops its
 // read-only value boxes.
+//
+// The page's own buttons (NAM quality, Reverb algorithm) are the stock "module UI" items: BlockDetails is told how many
+// there are (subPageLoaded), puts them between the preset selector and the parameters, sets navIndex to the one the
+// encoder is on and calls navigationIndexPressed on a push.
 Column {
 	id: root
 	property var blockPage
 	property int navIndex: -1
-	property int navigationItemsCount: 0
+	readonly property int navigationItemsCount: page.item && page.item.navCount !== undefined ? page.item.navCount : 0
 	function navigationItem(index) { return null }
-	function navigationIndexPressed(index) {}
+	function navigationIndexPressed(index) {
+		if (page.item && page.item.navPress !== undefined)
+			page.item.navPress(index)
+	}
 
 	readonly property real s: width > 0 ? width / 720 : 1
 	readonly property bool mini: typeof Evil.isMG01 === "function" && !Evil.isMG01()
@@ -40,6 +47,7 @@ Column {
 				item.blockPage = root.blockPage
 			}
 		}
+		Binding { target: page.item; property: "navIndex"; value: root.navIndex; when: page.status === Loader.Ready }
 	}
 
 	Loader {
@@ -100,4 +108,12 @@ Column {
 
 	// BlockDetails keeps this page when the selected block changes from one additive pedal to another
 	onKindChanged: registerLater.restart()
+
+	// the stock subpages report their item count when they get the page, and again when it changes
+	function reportNav() {
+		if (blockPage)
+			blockPage.subPageLoaded(navigationItemsCount)
+	}
+	onBlockPageChanged: reportNav()
+	onNavigationItemsCountChanged: reportNav()
 }

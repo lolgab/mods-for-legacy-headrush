@@ -43,6 +43,20 @@ Item {
 			slotsOf(it.children[i])
 	}
 
+	// our pedal page inside pedal_ui.qml (the item with the encoder hooks)
+	function pageItem(it) {
+		if (!it)
+			return null
+		if (it.navPress !== undefined && it.navCount !== undefined)
+			return it
+		for (var i = 0; i < it.children.length; ++i) {
+			var r = pageItem(it.children[i])
+			if (r)
+				return r
+		}
+		return null
+	}
+
 	function turnTo(i) {
 		page.cppPage.navigationIndex = i
 		page.navigationIndexChanged(i)
@@ -67,6 +81,7 @@ Item {
 				turnTo(i)
 				var at = cpp.navigationIndex
 				var tag = at === p.navIndex_Color ? "colour" : at === p.navIndex_Cancel ? "cancel" : at === p.navIndex_Preset ? "preset"
+					: p.modUIHasItems && at >= p.modUINavigationMin && at <= p.modUINavigationMax ? "ui" + (at - p.modUINavigationMin)
 					: (at >= p.modParamNavigationMin && at <= p.modParamNavigationMax ? "param" + (at - p.modParamNavigationMin) : "nav" + at)
 				if (walk.length === 0 || walk[walk.length - 1] !== tag)
 					walk.push(tag)
@@ -86,6 +101,16 @@ Item {
 			turnTo(p.navIndex_Color)
 			p.navigationIndexPressed(p.navIndex_Color)
 			out.presses = cpp.log
+			// press every button of our page (NAM quality, Reverb algorithm) and read back what it chose; the button
+			// the encoder is on must be the one drawn as selected
+			out.ui = []
+			var pg = pageItem(p.subPage)
+			for (var u = p.modUINavigationMin; p.modUIHasItems && u <= p.modUINavigationMax; ++u) {
+				turnTo(u)
+				p.navigationIndexPressed(cpp.navigationIndex)
+				out.ui.push({ nav: pg ? pg.navIndex : null,
+					chose: !pg ? null : pg.algo !== undefined ? pg.algo : pg.trigger.replace(/.*-(\w+)\.png.*/, "$1") })
+			}
 		}
 		out.walk = walk
 		out.slots = []

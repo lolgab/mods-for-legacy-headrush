@@ -52,15 +52,16 @@ def values(pedal, colour):
 
 
 SCENARIOS = {
-    # name: (pedal type, expect our page, names on the parameter tiles (MX5 / Gigboard), in slot order)
-    "nam": ("NAM", True, ["Model", "Input", "Output", "Calib"]),
-    "reverb": ("Reverb", True, ["Decay", "Mix", "Damping"]),
-    "glorious": ("Glorious Drive", False, PARAMS),
+    # name: (pedal type, expect our page, names on the parameter tiles (MX5 / Gigboard), in slot order,
+    #        what pressing each of our page's buttons chooses, in encoder order)
+    "nam": ("NAM", True, ["Model", "Input", "Output", "Calib"], ["auto", "lite", "full"]),
+    "reverb": ("Reverb", True, ["Decay", "Mix", "Damping"], [0, 1, 2, 3]),
+    "glorious": ("Glorious Drive", False, PARAMS, []),
 }
 
 
 def run_one(args, work, name):
-    pedal, ours, tiles = SCENARIOS[name]
+    pedal, ours, tiles, buttons = SCENARIOS[name]
     # our pages end the encoder's walk at their last tile; the stock list keeps its 10 slots (5 of them empty here)
     nparams = len(tiles) if ours else None
     shot = os.path.join(work, "shots", "%s-%s.png" % (args.model, name))
@@ -87,6 +88,9 @@ def run_one(args, work, name):
     ui = os.path.join(work, "Resources")
     warn = []
     for l in log.splitlines():
+        # a NAM quality button loads a file that never exists: the hook only watches the open (nam_ui.qml)
+        if "/nam_mode/" in l and "Cannot open" in l:
+            continue
         if (ui in l or "Error" in l) and "RESULT" not in l and l not in warn:
             warn.append(l)
 
@@ -116,6 +120,15 @@ def run_one(args, work, name):
             if nparams is not None and res.get("backFromColour") != nparams - 1:
                 fails.append("one step back from the colour picker lands on slot %s, expected %d"
                              % (res.get("backFromColour"), nparams - 1))
+            # our page's buttons come between the preset selector and the parameters
+            ui = [t for t in res["walk"] if t.startswith("ui")]
+            if ui != ["ui%d" % i for i in range(len(buttons))]:
+                fails.append("knob reaches buttons %s, expected %d" % (ui, len(buttons)))
+            elif res["walk"][1:1 + len(ui)] != ui:
+                fails.append("buttons not right after the preset selector: %s" % res["walk"])
+            want_ui = [{"nav": i, "chose": b} for i, b in enumerate(buttons)]
+            if res.get("ui", []) != want_ui:
+                fails.append("button presses %s, expected %s" % (res.get("ui"), want_ui))
             edits = [e for e in res.get("presses", []) if e.startswith("editParameter") and e != "editParameter -1"]
             if nparams is not None and edits != ["editParameter %d" % i for i in range(1, nparams + 1)]:
                 fails.append("presses edit %s" % edits)
