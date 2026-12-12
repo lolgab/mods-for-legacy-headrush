@@ -38,9 +38,31 @@ command -v make >/dev/null 2>&1 || die "make not found in PATH."
 WORK="$(mktemp -d)"
 trap 'rm -rf "$WORK"' EXIT
 
+# kernel.org's sha256sums.asc for this release. Checked after the download,
+# so any of the mirrors below is fine.
+E2FSPROGS_SHA256=0d2e0bf80935c3392b73a60dbff82d8a6ef7ea88b806c2eea964b6837d3fd6c2
+
+# mirrors.edge.kernel.org alone was unreachable from GitHub's Windows
+# runners for hours ("Failed to connect ... after 21033 ms"), so try the
+# other kernel.org hosts too. (SourceForge's 1.47.1 tarball is a different
+# file, so it isn't one of them.)
+E2FSPROGS_PATH="pub/linux/kernel/people/tytso/e2fsprogs/v$E2FSPROGS_VERSION/e2fsprogs-$E2FSPROGS_VERSION.tar.gz"
 echo "Downloading e2fsprogs $E2FSPROGS_VERSION source..."
-curl -fsSL -o "$WORK/e2fsprogs.tar.gz" \
-    "https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/v$E2FSPROGS_VERSION/e2fsprogs-$E2FSPROGS_VERSION.tar.gz"
+downloaded=
+for host in cdn.kernel.org mirrors.edge.kernel.org www.kernel.org; do
+    if curl -fsSL --connect-timeout 20 --retry 2 -o "$WORK/e2fsprogs.tar.gz" "https://$host/$E2FSPROGS_PATH"; then
+        downloaded=1
+        break
+    fi
+    echo "  $host failed, trying the next mirror..." >&2
+done
+[ -n "$downloaded" ] || die "could not download e2fsprogs $E2FSPROGS_VERSION from any kernel.org mirror."
+if command -v sha256sum >/dev/null 2>&1; then
+    actual="$(sha256sum "$WORK/e2fsprogs.tar.gz" | cut -d' ' -f1)"
+else
+    actual="$(shasum -a 256 "$WORK/e2fsprogs.tar.gz" | cut -d' ' -f1)"
+fi
+[ "$actual" = "$E2FSPROGS_SHA256" ] || die "e2fsprogs tarball SHA-256 mismatch: got $actual"
 
 # --exclude the one symlink in the whole tarball (RELEASE-NOTES ->
 # doc/RelNotes/v1.47.0.txt, doc-only, irrelevant to the build): creating

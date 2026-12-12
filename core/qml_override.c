@@ -274,7 +274,8 @@ bool nam_qml_override_encoder_field(uint8_t* data, size_t data_len, char* err, s
 }
 
 /* Replaces every occurrence of `old` in the NUL-terminated `*text` by `repl`; refuses unless there are exactly `want`. */
-static bool replace_all(char** text, const char* old, const char* repl, size_t want, char* err, size_t err_size)
+static bool replace_all(char** text, const char* old, const char* repl, size_t want, const char* what, char* err,
+                        size_t err_size)
 {
   const size_t ol = strlen(old), rl = strlen(repl), tl = strlen(*text);
   size_t hits = 0;
@@ -282,8 +283,7 @@ static bool replace_all(char** text, const char* old, const char* repl, size_t w
     ++hits;
   if (hits != want)
   {
-    set_err(err, err_size, "EncoderParamInfo.qml: \"%.40s\" found %zu times (expected %zu); not the stock Pedalboard 2.7 Evil",
-            old, hits, want);
+    set_err(err, err_size, "%s: \"%.40s\" found %zu times (expected %zu); not a stock 2.7 Evil", what, old, hits, want);
     return false;
   }
   char* out = malloc(tl + hits * rl + 1);
@@ -354,6 +354,42 @@ static size_t squeeze(char* t)
   return o;
 }
 
+/* Counts the plain (uncompressed) qrc entries [be32 L][source, L bytes] that start with `head` and contain every one of
+ * `marks`; the last one found is returned in *entry (offset of its length word) and *len. The source may start with a
+ * few blanks before `head` (the Gigboard's Tuner.qml starts with a tab): the start is the one whose length word fits. */
+static size_t find_plain_entry(const uint8_t* data, size_t data_len, const char* head, const char* const* marks,
+                               size_t n_marks, size_t* entry, uint32_t* len)
+{
+  const size_t hl = strlen(head);
+  size_t hits = 0;
+  for (const uint8_t* p = find_mem(data, data_len, (const uint8_t*)head, hl, NULL); p;
+       p = find_mem(data, data_len, (const uint8_t*)head, hl, p + 1))
+  {
+    const size_t at = (size_t)(p - data);
+    for (size_t i = at; i + 4 > at; --i) /* i: candidate start of the source, `head` itself or up to 3 blanks before */
+    {
+      if (i < at && data[i] != ' ' && data[i] != '\t' && data[i] != '\r' && data[i] != '\n')
+        break;
+      if (i < 4)
+        break;
+      const uint32_t l = rd_be32(data + i - 4);
+      if (l < 500 || l > 20000 || i + l > data_len || i + l < at + hl)
+        continue;
+      size_t m = 0;
+      while (m < n_marks && find_mem(data + i, l, (const uint8_t*)marks[m], strlen(marks[m]), NULL))
+        ++m;
+      if (m == n_marks)
+      {
+        ++hits;
+        *entry = i - 4;
+        *len = l;
+      }
+      break;
+    }
+  }
+  return hits;
+}
+
 /* Our own additions to the tiles: the pedal type of the current module, and the real parameter names of the additive
  * pedals in place of the Glorious Drive clone's DRIVE / LEVEL / TONE. Shorthands p() and o keep the result in the slot. */
 static const char k_tile_helpers[] =
@@ -371,29 +407,12 @@ static const char k_tile_helpers[] =
 
 bool nam_qml_override_encoder_tile(uint8_t* data, size_t data_len, char* err, size_t err_size)
 {
-  /* plain entry: [be32 L][source, L bytes]; identified by its start and two lines only this file has */
-  static const char k_head[] = "import QtQuick 2.2\nimport QtQuick.Controls 1.2\nimport StateMap 1.0\n";
-  static const char k_a[] = "ParamNameHi%1";
-  static const char k_b[] = "frame.showPedalNoLock";
-  const size_t hl = sizeof(k_head) - 1;
-  size_t entry = 0, hits = 0;
+  /* identified by its start and two lines only this file has */
+  static const char* const k_marks[] = {"ParamNameHi%1", "frame.showPedalNoLock"};
+  size_t entry = 0;
   uint32_t L = 0;
-  for (const uint8_t* p = find_mem(data, data_len, (const uint8_t*)k_head, hl, NULL); p;
-       p = find_mem(data, data_len, (const uint8_t*)k_head, hl, p + 1))
-  {
-    const size_t i = (size_t)(p - data);
-    if (i < 4)
-      continue;
-    const uint32_t l = rd_be32(data + i - 4);
-    if (l < 500 || l > 20000 || i + l > data_len)
-      continue;
-    if (find_mem(p, l, (const uint8_t*)k_a, sizeof(k_a) - 1, NULL) && find_mem(p, l, (const uint8_t*)k_b, sizeof(k_b) - 1, NULL))
-    {
-      ++hits;
-      entry = i - 4;
-      L = l;
-    }
-  }
+  const size_t hits = find_plain_entry(data, data_len, "import QtQuick 2.2\nimport QtQuick.Controls 1.2\nimport StateMap 1.0\n",
+                                       k_marks, 2, &entry, &L);
   if (hits != 1)
   {
     set_err(err, err_size, "EncoderParamInfo.qml found %zu times (expected once); not the stock Pedalboard 2.7 Evil", hits);
@@ -434,7 +453,7 @@ bool nam_qml_override_encoder_tile(uint8_t* data, size_t data_len, char* err, si
   memcpy(text, data + entry + 4, L);
   text[L] = '\0';
   for (size_t i = 0; i < sizeof(k_edits) / sizeof(k_edits[0]); ++i)
-    if (!replace_all(&text, k_edits[i].old, k_edits[i].repl, k_edits[i].count, err, err_size))
+    if (!replace_all(&text, k_edits[i].old, k_edits[i].repl, k_edits[i].count, "EncoderParamInfo.qml", err, err_size))
     {
       free(text);
       return false;
@@ -450,4 +469,69 @@ bool nam_qml_override_encoder_tile(uint8_t* data, size_t data_len, char* err, si
   memcpy(data + entry + 4, text, qml_len);
   free(text);
   return break_key(data, data_len, "/Groups/EncoderParamInfo.qml", err, err_size);
+}
+
+/* Drops the blanks at the start of every line, in place. QML gives them no meaning (no multi-line strings here). */
+static size_t dedent(char* t)
+{
+  size_t o = 0;
+  bool line_start = true;
+  for (size_t i = 0; t[i]; ++i)
+  {
+    if (line_start && (t[i] == ' ' || t[i] == '\t'))
+      continue;
+    line_start = t[i] == '\n';
+    t[o++] = t[i];
+  }
+  t[o] = '\0';
+  return o;
+}
+
+bool nam_qml_override_tuner_tempo(uint8_t* data, size_t data_len, char* err, size_t err_size)
+{
+  static const char key[] = "/Pages/Tuner.qml";
+  /* the read-only tempo box (TunerBPMInfo) gets a touch area of its own as its first child: tapping its left / right
+   * half steps the tempo it already shows (its `prop`) down / up by 1 BPM. `.unnormalized +=`, not incValue(), whose
+   * step is a normalized full-scale amount: incValue(1, ...) jumps straight to the end of the range. */
+  static const char anchor[] = "headline: \"Tempo\"";
+  static const char repl[] = "\nMouseArea { anchors.fill: parent; "
+                             "onClicked: parent.prop.translator.unnormalized += mouseX < width / 2 ? -1 : 1 }\n"
+                             "headline: \"Tempo\"";
+  static const char* const marks[] = {anchor, "TunerBPMInfo", "/Engine/TempoCtrl/Tempo"};
+  size_t entry = 0;
+  uint32_t L = 0;
+  const size_t hits = find_plain_entry(data, data_len, "import QtQuick 2.2", marks, 3, &entry, &L);
+  if (hits == 0) /* not stored plain on this model: a compressed entry, same edit */
+    return patch_zlib_entry(data, data_len, anchor, repl, key, "Tuner.qml", err, err_size);
+  if (hits != 1)
+  {
+    set_err(err, err_size, "Tuner.qml found %zu times (expected once); not a stock 2.7 Evil", hits);
+    return false;
+  }
+  char* text = malloc((size_t)L + 1);
+  if (!text)
+  {
+    set_err(err, err_size, "out of memory");
+    return false;
+  }
+  memcpy(text, data + entry + 4, L);
+  text[L] = '\0';
+  if (!replace_all(&text, anchor, repl, 1, "Tuner.qml", err, err_size))
+  {
+    free(text);
+    return false;
+  }
+  size_t qml_len = strlen(text);
+  if (qml_len > L) /* room for the touch area: drop the indentation, nothing else */
+    qml_len = dedent(text);
+  if (qml_len > L)
+  {
+    set_err(err, err_size, "edited Tuner.qml does not fit its slot (%zu > %u bytes)", qml_len, (unsigned)L);
+    free(text);
+    return false;
+  }
+  memset(data + entry + 4, ' ', L);
+  memcpy(data + entry + 4, text, qml_len);
+  free(text);
+  return break_key(data, data_len, key, err, err_size);
 }
