@@ -105,7 +105,10 @@ allocations and the registry constructor's memset size. Differences:
 - Descriptor table P3 and its only reader do not exist there: nothing to relocate for it.
 - Hook D (the picker retrying the next two ids) is not installed: the stock picker refuses a third "NAM" while NAM
   and NAM 2 are in use, and 4-instance pedals are refused.
-- QML: the detail page and Rig block go in (the page is scaled to the editor area); the encoder tiles do not exist.
+- QML: the detail page and Rig block go in (the page is scaled to the editor area); the encoder tiles do not exist,
+  so the detail page carries the stock parameter list for the push knob, and the editor redirect also checks the pedal
+  type because Glorious Drive has a real editor in the shared slot there ([QML_PAGES.md](QML_PAGES.md)). The pages
+  are checked offline with `tools/qml_harness` against each model's own QML.
 
 ## Open items
 

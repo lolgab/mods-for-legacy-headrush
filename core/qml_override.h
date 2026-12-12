@@ -28,7 +28,7 @@ bool nam_qml_override_encoder_tile(uint8_t* data, size_t data_len, char* err, si
  * switches the pages replace (NAM: Hi-Cut, Reverb: Gain and Hi-Cut). Same refusal rules as above. */
 bool nam_qml_override_encoder_field(uint8_t* data, size_t data_len, char* err, size_t err_size);
 
-/* The Rig page's stomp-box blocks: the Reverb's picture is recoloured blue and an overlay (rig_block.qml: knobs that turn
+/* The Rig page's stomp-box blocks: an overlay (rig_block.qml: knobs that turn
  * with the live values, the model / algorithm under the name) is loaded for the additive pedals. Same refusal rules. */
 bool nam_qml_override_stomp(uint8_t* data, size_t data_len, char* err, size_t err_size);
 

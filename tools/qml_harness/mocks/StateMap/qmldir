@@ -1,0 +1,3 @@
+module StateMap
+QObjProperty 1.0 QObjProperty.qml
+AppProperty 1.0 QObjProperty.qml

@@ -5,6 +5,11 @@ Column {
 	width: 720
 	spacing: 14
 	property var blockPage
+	property bool mini: false // MX5 / Gigboard: the stock parameter list goes under this page (pedal_ui.qml)
+	// push encoder (pedal_ui.qml): the four algorithm buttons
+	property int navIndex: -1
+	readonly property int navCount: 4
+	function navPress(i) { choose(i) }
 	property string pedal: blockPage && blockPage.moduleTypeProp ? blockPage.moduleTypeProp.translator.string : ""
 	property var hicut: pedal !== "" ? Evil.getProperty("/Engine/Patch/" + pedal + "/Hi-Cut") : null
 	property var gain: pedal !== "" ? Evil.getProperty("/Engine/Patch/" + pedal + "/Gain") : null
@@ -35,7 +40,8 @@ Column {
 			Rectangle {
 				width: 174; height: 80; radius: 4
 				color: root.algo === index ? "#2f6b27" : "#2b2c2e"
-				border.width: 2; border.color: root.algo === index ? "#44F511" : "#555"
+				border.width: root.navIndex === index ? 5 : 2
+				border.color: root.navIndex === index || root.algo === index ? "#44F511" : "#555"
 				Text { anchors.centerIn: parent; color: "white"; font.pixelSize: 30; text: root.names[index] }
 				MouseArea { anchors.fill: parent; onClicked: root.choose(index) }
 			}
@@ -51,6 +57,7 @@ Column {
 
 	// the engine knobs are a Glorious Drive clone's (the stock tiles say DRIVE / LEVEL / TONE): their real meaning here
 	Row {
+		visible: !root.mini
 		spacing: 12
 		Repeater {
 			model: [["DECAY", root.decayText], ["MIX", root.mixText], ["DAMPING", root.dampText]]

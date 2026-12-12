@@ -544,10 +544,11 @@ reproduce the per-image hash `mkimage` computes when packing a FIT image
 
 ---
 
-## SDL2 (Windows: `SDL2.dll`; macOS: statically linked)
+## SDL2 / sdl2-compat / SDL3 (Windows: `SDL2.dll` + `SDL3.dll`; macOS: statically linked)
 
-[SDL2](https://www.libsdl.org), Copyright (C) 1997-2025 Sam Lantinga and
-the SDL contributors. zlib License.
+[SDL2](https://www.libsdl.org), [sdl2-compat](https://github.com/libsdl-org/sdl2-compat)
+and SDL3, Copyright (C) 1997-2025 Sam Lantinga and the SDL contributors.
+zlib License.
 
 This software is provided 'as-is', without any express or implied
 warranty. In no event will the authors be held liable for any damages
