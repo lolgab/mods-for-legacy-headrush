@@ -33,12 +33,15 @@ Item {
 
 	Timer { id: settle; interval: 800; onTriggered: root.check() }
 
-	// the names on the parameter list's tiles that are shown, by slot
+	// the names (and value texts) on the parameter list's tiles that are shown, by slot
 	function slotsOf(it) {
 		if (!it)
 			return
-		if (it.editIndex !== undefined && it.nameProp !== undefined && it.visible)
+		if (it.editIndex !== undefined && it.nameProp !== undefined && it.visible) {
 			out.slots[it.editIndex] = it.name
+			if (it.valuestring !== undefined)
+				out.values[it.editIndex] = it.valuestring + " " + it.unitString
+		}
 		for (var i = 0; i < it.children.length; ++i)
 			slotsOf(it.children[i])
 	}
@@ -114,6 +117,7 @@ Item {
 		}
 		out.walk = walk
 		out.slots = []
+		out.values = []
 		slotsOf(p.subPage)
 		page.cppPage.navigationIndex = p.navIndex_Preset
 		root.grabToImage(function (r) {

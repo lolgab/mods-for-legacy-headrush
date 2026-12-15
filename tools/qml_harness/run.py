@@ -58,6 +58,9 @@ SCENARIOS = {
     "reverb": ("Reverb", True, ["Decay", "Mix", "Damping"], [0, 1, 2, 3]),
     "glorious": ("Glorious Drive", False, PARAMS, []),
 }
+# the first tile's value text (MX5 / Gigboard): NAM shows the model the page derives (Drive 2 -> "Plexi Lead" in the
+# list run_main writes), the others keep the stock text
+FIRST_VALUE = {"nam": "2 Plexi Lead", "reverb": "50 %", "glorious": "50 %"}
 
 
 def run_one(args, work, name):
@@ -104,6 +107,9 @@ def run_one(args, work, name):
             shown = [n for n in res.get("slots", []) if n is not None]
             if shown != tiles:
                 fails.append("tiles show %s, expected %s" % (shown, tiles))
+            first = (res.get("values") or [None])[0]
+            if first != FIRST_VALUE[name]:
+                fails.append("first tile's value reads %r, expected %r" % (first, FIRST_VALUE[name]))
             if not res["subPageLoaded"]:
                 fails.append("no editor loaded")
             want = [] if nparams is None else ["param%d" % i for i in range(nparams)]
@@ -134,7 +140,7 @@ def run_one(args, work, name):
                 fails.append("presses edit %s" % edits)
     fails += ["warning: " + w for w in warn]
     print("%s %s/%s: %s" % ("PASS" if not fails else "FAIL", args.model, name,
-                            json.dumps({k: res.get(k) for k in ("walk", "slots")})))
+                            json.dumps({k: res.get(k) for k in ("walk", "slots", "values")})))
     for f in fails:
         print("    " + f)
     if args.verbose:

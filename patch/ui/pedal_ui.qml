@@ -100,10 +100,31 @@ Column {
 			return
 		if (it.editIndex !== undefined && it.nameProp !== undefined && it.name !== undefined && it.editIndex < paramNames.length)
 			it.name = paramNames[it.editIndex]
+		if (it.editIndex === 0 && it.nameProp !== undefined && it.valuestring !== undefined && it.unitString !== undefined)
+			showModel(it)
 		for (var i = 0; i < it.children.length; ++i)
 			rename(it.children[i])
 		if (it.contentItem)
 			rename(it.contentItem)
+	}
+
+	// The NAM Model fader's stock text is the redirected Drive prop's, formatted once per value change from whatever
+	// name the hook had written into the desc by then (it can name the previous model), cut to ~23 characters and
+	// partly upper-cased. Show the number and name nam_ui.qml derives from the live value instead (the same as its MODEL
+	// box); the stock text whenever the page has no model (Reverb, or the list not written yet).
+	function modelIdx() {
+		var p = page.item
+		return kind === "nam" && p && p.idx !== undefined && p.idx >= 0 && p.names ? p.idx : -1
+	}
+	function showModel(it) {
+		it.valuestring = Qt.binding(function () {
+			var i = root.modelIdx()
+			return i >= 0 ? String(i + 1) : (it.prop && it.prop.translator ? it.prop.translator.stringNoUnits : "")
+		})
+		it.unitString = Qt.binding(function () {
+			var i = root.modelIdx()
+			return i >= 0 ? page.item.names[i] : (it.prop && it.prop.translator ? it.prop.translator.stringUnits : "")
+		})
 	}
 
 	// BlockDetails keeps this page when the selected block changes from one additive pedal to another
