@@ -22,6 +22,11 @@ so a rig can hold four NAM pedals. On every model,
 the older design is still available as an opt-in: it makes **Anxiety OD** run
 NAM, so existing pedalboards that use it keep working. See below.
 
+<p align="center">
+  <img src="docs/images/installer.png" width="640"
+       alt="The installer window: pick Pedalboard, MX5 or Gigboard, tick the mods to install, accept the risk, then click Install">
+</p>
+
 ## Install
 
 1. Download `nam-mod-gui` for your OS from the
